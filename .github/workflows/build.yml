@@ -1,0 +1,34 @@
+name: Build SC-CL
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 350
+    steps:
+      - name: Ambil source
+        shell: bash
+        run: |
+          git clone --depth 1 --branch llvmorg-14.0.5 https://github.com/llvm/llvm-project.git llvm-src
+          git clone --depth 1 https://github.com/NativeFunction/Clang-SC-CL-Edited.git clang-edit
+          git clone --depth 1 https://github.com/NativeFunction/SC-CL.git sccl
+          rm -rf llvm-src/clang/* clang-edit/.git sccl/.git
+          cp -r clang-edit/. llvm-src/clang/
+          mkdir -p llvm-src/clang-tools-extra/SC-CL
+          cp -r sccl/. llvm-src/clang-tools-extra/SC-CL/
+          printf '\nadd_subdirectory(SC-CL)\n' >> llvm-src/clang-tools-extra/CMakeLists.txt
+      - name: Konfigurasi
+        run: >
+          cmake -S llvm-src/llvm -B build -G "Visual Studio 17 2022" -A x64 -Thost=x64
+          -DLLVM_ENABLE_PROJECTS="clang;clang-tools-extra"
+          -DLLVM_TARGETS_TO_BUILD=X86
+          -DLLVM_INCLUDE_TESTS=OFF
+          -DLLVM_INCLUDE_BENCHMARKS=OFF
+          -DLLVM_USE_CRT_RELEASE=MT
+      - name: Build SC-CL
+        run: cmake --build build --config Release --target SC-CL --parallel 4
+      - name: Upload hasil
+        uses: actions/upload-artifact@v4
+        with:
+          name: SC-CL
+          path: build/Release/bin/SC-CL.exe
+          if-no-files-found: error
